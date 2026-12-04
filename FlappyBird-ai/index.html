@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AI Motion Flappy Bird - Arcade</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: #1a1a2e;
+      font-family: 'Pretendard', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: #ffffff;
+      padding: 15px;
+    }
+
+    .main-wrapper {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 24px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .game-container {
+      position: relative;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      background: #70c5ce;
+      cursor: pointer;
+    }
+
+    .panel-box {
+      background: #16213e;
+      border: 2px solid #0f3460;
+      border-radius: 12px;
+      padding: 18px;
+      width: 240px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+
+    .panel-box h3 {
+      font-size: 16px;
+      margin-bottom: 12px;
+      color: #ffde59;
+      text-align: center;
+    }
+
+    #webcam-container {
+      width: 200px;
+      height: 200px;
+      background: #0f3460;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      border: 2px solid #e94560;
+    }
+
+    #webcam-container canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .btn-primary {
+      background: #e94560;
+      color: white;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      width: 100%;
+      transition: background 0.2s;
+    }
+
+    .btn-primary:hover { background: #ff5773; }
+    .btn-primary:disabled { background: #555; cursor: not-allowed; }
+
+    #label-container {
+      width: 100%;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .prediction-row {
+      background: #1a1a2e;
+      padding: 6px 10px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      border-left: 4px solid #0f3460;
+    }
+
+    .prediction-row.active {
+      border-left-color: #73bf2e;
+      background: #222d4d;
+      font-weight: bold;
+    }
+
+    .audio-toggle {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: white;
+      font-size: 18px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    .instructions {
+      margin-top: 18px;
+      font-size: 14px;
+      color: #a0a0c0;
+      text-align: center;
+    }
+
+    .instructions span {
+      background: #16213e;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid #0f3460;
+      color: #e94560;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="main-wrapper">
+    <!-- 게임 캔버스 영역 -->
+    <div class="game-container">
+      <button id="soundBtn" class="audio-toggle" title="소리 켜기/끄기">🔊</button>
+      <canvas id="gameCanvas" width="360" height="640" tabindex="0"></canvas>
+    </div>
+
+    <!-- AI 모션 컨트롤러 패널 -->
+    <div class="panel-box">
+      <h3>🤖 AI 모션 컨트롤러</h3>
+      <div id="webcam-container">
+        <span style="font-size: 12px; color: #a0a0c0; text-align: center; padding: 10px;">
+          아래 버튼을 눌러<br>카메라를 켜주세요
+        </span>
+      </div>
+      <button id="aiStartBtn" class="btn-primary" onclick="initAI()">📷 AI 카메라 켜기</button>
+      <div id="label-container"></div>
+    </div>
+  </div>
+
+  <div class="instructions">
+    <span>AI 모션(점프 동작)</span> 또는 <span>스페이스바</span> / <span>화면 클릭</span>으로 점프!
+  </div>
+
+  <script>
+    // =========================================================================
+    // 티처블 머신 모델 URL 적용 완료
+    // =========================================================================
+    const MODEL_URL = "https://teachablemachine.withgoogle.com/models/_hQbPWiIB/";
+
+    // 기본적으로 티처블 머신의 1번 클래스(인덱스 0)를 '대기', 2번 클래스(인덱스 1)를 '점프'로 인식합니다.
+    // 만약 가만히 있을 때 점프하고 점프할 때 멈춘다면 아래 두 숫자(0과 1)만 서로 바꾸세요.
+    const JUMP_CLASS_INDEX = 0; // 첫 번째 클래스 (점프 자세)
+    const NORMAL_CLASS_INDEX = 1;   // 두 번째 클래스 (기본 대기 동작)
+    const THRESHOLD = 0.85;       // 인식 확률 기준 (85%)
+
+    let model, webcam, labelContainer, maxPredictions;
+    let isJumpTriggered = false;
+    let gameOverCooldown = false;
+
+    // =========================================================================
+    // 티처블 머신 AI 모션 인식 로직
+    // =========================================================================
+    async function initAI() {
+      const btn = document.getElementById("aiStartBtn");
+      btn.disabled = true;
+      btn.textContent = "모델 불러오는 중...";
+      initAudio();
+
+      try {
+        const modelURL = MODEL_URL + "model.json";
+        const metadataURL = MODEL_URL + "metadata.json";
+
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        webcam = new tmImage.Webcam(200, 200, true);
+        await webcam.setup();
+        await webcam.play();
+        window.requestAnimationFrame(aiLoop);
+
+        const webcamContainer = document.getElementById("webcam-container");
+        webcamContainer.innerHTML = "";
+        webcamContainer.appendChild(webcam.canvas);
+
+        labelContainer = document.getElementById("label-container");
+        labelContainer.innerHTML = "";
+        for (let i = 0; i < maxPredictions; i++) {
+          const div = document.createElement("div");
+          div.className = "prediction-row";
+          labelContainer.appendChild(div);
+        }
+
+        btn.textContent = "✅ AI 모션 인식 작동 중";
+      } catch (error) {
+        console.error(error);
+        alert("카메라를 켜지 못했습니다. 브라우저 카메라 권한을 허용해 주세요.");
+        btn.disabled = false;
+        btn.textContent = "📷 AI 카메라 다시 켜기";
+      }
+    }
+
+    async function aiLoop() {
+      webcam.update();
+      await predict();
+      window.requestAnimationFrame(aiLoop);
+    }
+
+    async function predict() {
+      const prediction = await model.predict(webcam.canvas);
+
+      for (let i = 0; i < maxPredictions; i++) {
+        const className = prediction[i].className;
+        const probability = prediction[i].probability;
+        const percent = Math.round(probability * 100);
+
+        const row = labelContainer.childNodes[i];
+        row.innerHTML = `<span>${className}</span><span>${percent}%</span>`;
+        row.classList.toggle("active", probability >= THRESHOLD);
+      }
+
+      const jumpProb = prediction[JUMP_CLASS_INDEX] ? prediction[JUMP_CLASS_INDEX].probability : 0;
+      const normalProb = prediction[NORMAL_CLASS_INDEX] ? prediction[NORMAL_CLASS_INDEX].probability : 0;
+
+      if (jumpProb >= THRESHOLD) {
+        if (!isJumpTriggered && !gameOverCooldown) {
+          handleAction();
+          isJumpTriggered = true;
+        }
+      } else if (normalProb >= THRESHOLD || jumpProb < 0.4) {
+        isJumpTriggered = false;
+      }
+    }
+
+    // =========================================================================
+    // 플로피버드 게임 본체 로직
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const soundBtn = document.getElementById('soundBtn');
+
+    const STATE = { START: 0, PLAYING: 1, GAMEOVER: 2 };
+    let currentState = STATE.START;
+
+    let score = 0;
+    let highScore = 0;
+    let frameCount = 0;
+    let groundOffset = 0;
+    let screenShakeTime = 0;
+
+    const particles = [];
+    const floatingTexts = [];
+
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    soundBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      isMuted = !isMuted;
+      soundBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    function playSound(type) {
+      if (isMuted || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+
+      if (type === 'jump') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(750, now + 0.12);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.start(now); osc.stop(now + 0.12);
+      } else if (type === 'score') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+        osc.start(now); osc.stop(now + 0.22);
+      } else if (type === 'hit') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.25);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        osc.start(now); osc.stop(now + 0.25);
+      } else if (type === 'gameover') {
+        const notes = [392.00, 329.63, 261.63, 196.00];
+        notes.forEach((freq, index) => {
+          const noteOsc = audioCtx.createOscillator();
+          const noteGain = audioCtx.createGain();
+          noteOsc.connect(noteGain);
+          noteGain.connect(audioCtx.destination);
+          noteOsc.type = 'sawtooth';
+          noteOsc.frequency.setValueAtTime(freq, now + index * 0.12);
+          noteGain.gain.setValueAtTime(0.18, now + index * 0.12);
+          noteGain.gain.exponentialRampToValueAtTime(0.01, now + (index + 1) * 0.12);
+          noteOsc.start(now + index * 0.12);
+          noteOsc.stop(now + (index + 1) * 0.12);
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text) {
+      floatingTexts.push({ x, y, text, alpha: 1.0, vy: -1.2 });
+    }
+
+    function addParticles(x, y, count = 5, isExplosion = false) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * (isExplosion ? 6 : 2),
+          vy: (Math.random() - 0.5) * (isExplosion ? 6 : 2) - (isExplosion ? 0 : 1),
+          radius: Math.random() * (isExplosion ? 4 : 3) + 1,
+          color: isExplosion ? (Math.random() > 0.5 ? '#e74c3c' : '#f39c12') : '#ffffff',
+          alpha: 1.0,
+          decay: Math.random() * 0.03 + 0.02
+        });
+      }
+    }
+
+    const bird = {
+      x: 60, y: canvas.height / 2, radius: 14,
+      gravity: 0.22, jumpForce: -5.2, velocity: 0, rotation: 0, wingSpeed: 0.25,
+
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        this.rotation = Math.min(Math.PI / 4, Math.max(-Math.PI / 4, this.velocity * 0.08));
+        ctx.rotate(this.rotation);
+
+        ctx.beginPath(); ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffde59'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#d4ac0d'; ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(5, -4, 4, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.beginPath(); ctx.arc(6, -4, 2, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
+
+        ctx.beginPath(); ctx.moveTo(8, 2); ctx.lineTo(16, 5); ctx.lineTo(8, 8); ctx.closePath();
+        ctx.fillStyle = '#ff914d'; ctx.fill();
+
+        let flapOffset = 0;
+        if (currentState === STATE.PLAYING) {
+          flapOffset = Math.sin(frameCount * this.wingSpeed) * 6;
+          if (this.velocity < 0) flapOffset -= 4;
+        }
+        ctx.beginPath();
+        ctx.ellipse(-5, 2 + flapOffset * 0.3, 7, 4, (Math.PI / 6) + (flapOffset * 0.08), 0, Math.PI * 2);
+        ctx.fillStyle = '#f39c12'; ctx.fill();
+        ctx.restore();
+      },
+
+      update() {
+        this.velocity += this.gravity;
+        this.y += this.velocity;
+        if (this.y - this.radius <= 0) { this.y = this.radius; this.velocity = 0; return true; }
+        if (this.y + this.radius >= canvas.height - 50) { this.y = canvas.height - 50 - this.radius; return true; }
+        return false;
+      },
+
+      jump() {
+        this.velocity = this.jumpForce;
+        addParticles(this.x - 10, this.y + 5, 5);
+        playSound('jump');
+      },
+
+      reset() { this.y = canvas.height / 2; this.velocity = 0; this.rotation = 0; }
+    };
+
+    const pipes = [];
+    const pipeWidth = 52;
+    const pipeSpeed = 2;
+    let lastPipeTop = (canvas.height - 50 - 180) / 2;
+
+    function getCurrentPipeGap() {
+      const baseGap = Math.max(125, 180 - score * 0.25);
+      const variation = (Math.random() - 0.5) * 16;
+      return Math.max(125, Math.min(190, Math.round(baseGap + variation)));
+    }
+
+    function createPipe() {
+      const currentGap = getCurrentPipeGap();
+      const minTop = 50;
+      const maxTop = canvas.height - 50 - currentGap - 50;
+      const minAllowed = Math.max(minTop, lastPipeTop - 110);
+      const maxAllowed = Math.min(maxTop, lastPipeTop + 110);
+      const topHeight = Math.floor(Math.random() * (maxAllowed - minAllowed + 1)) + minAllowed;
+      lastPipeTop = topHeight;
+      pipes.push({ x: canvas.width, top: topHeight, gap: currentGap, passed: false });
+    }
+
+    function drawPipes() {
+      pipes.forEach(pipe => {
+        ctx.fillStyle = '#73bf2e';
+        ctx.fillRect(pipe.x, 0, pipeWidth, pipe.top);
+        ctx.fillStyle = '#55a01a';
+        ctx.fillRect(pipe.x - 3, pipe.top - 20, pipeWidth + 6, 20);
+        ctx.strokeStyle = '#2d5a0a'; ctx.lineWidth = 2;
+        ctx.strokeRect(pipe.x - 3, pipe.top - 20, pipeWidth + 6, 20);
+        ctx.strokeRect(pipe.x, 0, pipeWidth, pipe.top);
+
+        const bottomY = pipe.top + pipe.gap;
+        const bottomHeight = canvas.height - 50 - bottomY;
+        ctx.fillStyle = '#73bf2e';
+        ctx.fillRect(pipe.x, bottomY, pipeWidth, bottomHeight);
+        ctx.fillStyle = '#55a01a';
+        ctx.fillRect(pipe.x - 3, bottomY, pipeWidth + 6, 20);
+        ctx.strokeRect(pipe.x - 3, bottomY, pipeWidth + 6, 20);
+        ctx.strokeRect(pipe.x, bottomY, pipeWidth, bottomHeight);
+      });
+    }
+
+    function updatePipes() {
+      if (frameCount % 110 === 0) createPipe();
+      for (let i = 0; i < pipes.length; i++) {
+        let p = pipes[i];
+        p.x -= pipeSpeed;
+        const birdLeft = bird.x - bird.radius + 3, birdRight = bird.x + bird.radius - 3;
+        const birdTop = bird.y - bird.radius + 3, birdBottom = bird.y + bird.radius - 3;
+
+        if (birdRight > p.x && birdLeft < p.x + pipeWidth && birdTop < p.top) return true;
+        if (birdRight > p.x && birdLeft < p.x + pipeWidth && birdBottom > p.top + p.gap) return true;
+
+        if (!p.passed && bird.x > p.x + pipeWidth) {
+          score += 10; p.passed = true;
+          if (score > highScore) highScore = score;
+          addFloatingText(bird.x, bird.y - 20, '+10');
+          playSound('score');
+        }
+        if (p.x + pipeWidth < 0) { pipes.splice(i, 1); i--; }
+      }
+      return false;
+    }
+
+    function drawBackground() {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.beginPath(); ctx.arc(80, 100, 20, 0, Math.PI * 2); ctx.arc(100, 90, 25, 0, Math.PI * 2); ctx.arc(120, 100, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(260, 150, 15, 0, Math.PI * 2); ctx.arc(275, 140, 20, 0, Math.PI * 2); ctx.arc(290, 150, 15, 0, Math.PI * 2); ctx.fill();
+
+      const groundHeight = 50;
+      if (currentState === STATE.PLAYING) groundOffset = (groundOffset + pipeSpeed) % 20;
+      ctx.fillStyle = '#ddd894'; ctx.fillRect(0, canvas.height - groundHeight, canvas.width, groundHeight);
+      ctx.fillStyle = '#73bf2e'; ctx.fillRect(0, canvas.height - groundHeight, canvas.width, 12);
+      ctx.fillStyle = '#55a01a'; ctx.fillRect(0, canvas.height - groundHeight + 12, canvas.width, 3);
+      for (let i = -groundOffset; i < canvas.width; i += 20) ctx.fillRect(i, canvas.height - groundHeight, 10, 12);
+    }
+
+    function updateAndDrawParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.alpha -= p.decay;
+        if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = Math.max(0, p.alpha); ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+    }
+
+    function updateAndDrawFloatingTexts() {
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy; ft.alpha -= 0.02;
+        if (ft.alpha <= 0) { floatingTexts.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = Math.max(0, ft.alpha); ctx.fillStyle = '#f1c40f';
+        ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
+        ctx.fillText(ft.text, ft.x, ft.y); ctx.restore();
+      }
+    }
+
+    function drawUI() {
+      if (currentState === STATE.START) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
+        ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
+        ctx.fillText('FLAPPY BIRD', canvas.width / 2, 220);
+        ctx.font = '15px sans-serif';
+        ctx.fillText('AI 카메라를 켜고 점프 동작을 취하세요!', canvas.width / 2, 330);
+        ctx.font = '13px sans-serif'; ctx.fillStyle = '#ffde59';
+        ctx.fillText('(또는 스페이스바 / 클릭으로 시작)', canvas.width / 2, 355);
+        ctx.shadowBlur = 0;
+      } else if (currentState === STATE.PLAYING) {
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 36px sans-serif'; ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 2; ctx.shadowBlur = 2;
+        ctx.fillText(score, canvas.width / 2, 70); ctx.shadowColor = 'transparent';
+      } else if (currentState === STATE.GAMEOVER) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#e8d5b7'; ctx.lineWidth = 3; ctx.strokeStyle = '#543847';
+        const boxW = 240, boxH = 160, boxX = (canvas.width - boxW) / 2, boxY = 200;
+        ctx.fillRect(boxX, boxY, boxW, boxH); ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        ctx.fillStyle = '#e74c3c'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('GAME OVER', canvas.width / 2, boxY + 40);
+
+        ctx.fillStyle = '#543847'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(`현재 점수: ${score}`, boxX + 35, boxY + 85);
+        ctx.fillText(`최고 점수: ${highScore}`, boxX + 35, boxY + 115);
+
+        ctx.fillStyle = '#ffffff'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+        ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+        ctx.fillText('다시 시작하려면 점프 동작 / 스페이스바', canvas.width / 2, boxY + 200);
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    function triggerGameOver() {
+      currentState = STATE.GAMEOVER;
+      screenShakeTime = 12;
+      addParticles(bird.x, bird.y, 25, true);
+      playSound('hit');
+      setTimeout(() => playSound('gameover'), 180);
+
+      gameOverCooldown = true;
+      setTimeout(() => {
+        gameOverCooldown = false;
+      }, 1500);
+    }
+
+    function handleAction() {
+      if (gameOverCooldown) return;
+
+      initAudio();
+
+      if (currentState === STATE.START) {
+        currentState = STATE.PLAYING;
+        bird.jump();
+      } else if (currentState === STATE.PLAYING) {
+        bird.jump();
+      } else if (currentState === STATE.GAMEOVER) {
+        pipes.length = 0; particles.length = 0; floatingTexts.length = 0;
+        score = 0; frameCount = 0;
+        lastPipeTop = (canvas.height - 50 - 180) / 2;
+        bird.reset();
+        currentState = STATE.PLAYING;
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        handleAction();
+      }
+    });
+
+    canvas.addEventListener('mousedown', (e) => { e.preventDefault(); window.focus(); handleAction(); });
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); window.focus(); handleAction(); }, { passive: false });
+
+    function gameLoop() {
+      ctx.save();
+      if (screenShakeTime > 0) {
+        ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+        screenShakeTime--;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackground();
+
+      if (currentState === STATE.PLAYING) {
+        frameCount++;
+        if (frameCount % 60 === 0) {
+          score += 1;
+          if (score > highScore) highScore = score;
+        }
+        if (updatePipes() || bird.update()) triggerGameOver();
+      }
+
+      drawPipes();
+      updateAndDrawParticles();
+      bird.draw();
+      updateAndDrawFloatingTexts();
+      drawUI();
+      ctx.restore();
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Game 목록</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+      background: linear-gradient(160deg, #1b1f3b 0%, #2c2f5e 100%);
+      color: #f2f3fa;
+      padding: 48px 20px;
+    }
+
+    header {
+      max-width: 960px;
+      margin: 0 auto 36px;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 2.4rem;
+      letter-spacing: 0.02em;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: #b8bce0;
+    }
+
+    .game-list {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 20px;
+      list-style: none;
+    }
+
+    .game-card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .game-card:hover,
+    .game-card:focus-visible {
+      transform: translateY(-4px);
+      border-color: rgba(255, 255, 255, 0.35);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      outline: none;
+    }
+
+    .game-thumb {
+      height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 4rem;
+    }
+
+    .game-info {
+      padding: 16px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .game-info h2 {
+      font-size: 1.2rem;
+    }
+
+    .game-info p {
+      font-size: 0.92rem;
+      color: #c4c7e6;
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    .play {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #ffd166;
+    }
+
+    footer {
+      max-width: 960px;
+      margin: 48px auto 0;
+      text-align: center;
+      font-size: 0.85rem;
+      color: #8a8fbf;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎮 Web Game</h1>
+    <p>플레이할 게임을 선택하세요</p>
+  </header>
+
+  <main>
+    <ul class="game-list" id="gameList"></ul>
+  </main>
+
+  <footer>
+    총 <span id="gameCount">0</span>개의 게임
+  </footer>
+
+  <script>
+    // 새 게임을 추가할 때는 이 배열에 항목을 하나 추가하면 됩니다.
+    // folder: web_game 폴더 안의 게임 폴더 이름 (그 안의 index.html이 실행됩니다)
+    const GAMES = [
+      {
+        title: "Flappy Bird(ai)",
+        folder: "FlappyBird-ai",
+        description: "AI 카메라로 몸을 움직여 새를 날리고 파이프 사이를 통과하세요.",
+        icon: "🐦",
+        color: "linear-gradient(135deg, #4ec0ca 0%, #7dd87d 100%)",
+      },
+    ];
+
+    const list = document.getElementById("gameList");
+
+    GAMES.forEach((game) => {
+      const li = document.createElement("li");
+      const link = document.createElement("a");
+      link.className = "game-card";
+      link.href = `./${game.folder}/index.html`;
+
+      const thumb = document.createElement("div");
+      thumb.className = "game-thumb";
+      thumb.style.background = game.color;
+      thumb.textContent = game.icon;
+
+      const info = document.createElement("div");
+      info.className = "game-info";
+
+      const title = document.createElement("h2");
+      title.textContent = game.title;
+
+      const desc = document.createElement("p");
+      desc.textContent = game.description;
+
+      const play = document.createElement("span");
+      play.className = "play";
+      play.textContent = "▶ 플레이";
+
+      info.append(title, desc, play);
+      link.append(thumb, info);
+      li.append(link);
+      list.append(li);
+    });
+
+    document.getElementById("gameCount").textContent = GAMES.length;
+  </script>
+</body>
+</html>
