@@ -153,11 +153,125 @@
       touch-action: manipulation;
     }
 
-    .dpad button:active { background: rgba(255, 255, 255, 0.3); }
+    .dpad button:active,
+    .dpad button.flash { background: rgba(255, 209, 102, 0.75); color: #1b1f3b; }
     .dpad .up { grid-column: 2; grid-row: 1; }
     .dpad .left { grid-column: 1; grid-row: 2; }
     .dpad .down { grid-column: 2; grid-row: 2; }
     .dpad .right { grid-column: 3; grid-row: 2; }
+
+    .ai-panel {
+      width: 100%;
+      max-width: 520px;
+      margin-top: 18px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ai-panel h3 { font-size: 1.05rem; }
+    .ai-panel h3 small { font-weight: 400; color: #b8bce0; font-size: 0.8rem; }
+
+    .ai-row { display: flex; gap: 8px; }
+
+    .ai-row input {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f2f3fa;
+    }
+
+    .ai-row input::placeholder { color: #8a8fbf; }
+    input { -webkit-user-select: text; user-select: text; }
+
+    .ai-model { display: flex; flex-direction: column; gap: 6px; }
+    .ai-model > label { font-size: 0.8rem; color: #b8bce0; }
+
+    .btn-sub {
+      background: rgba(255, 255, 255, 0.16);
+      color: #f2f3fa;
+      white-space: nowrap;
+    }
+
+    .model-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #8a8fbf;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: #ffd166;
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .link-btn[hidden] { display: none; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .ai-body { display: flex; gap: 12px; align-items: flex-start; }
+    .ai-body[hidden] { display: none; }
+
+    #webcamBox canvas {
+      width: 140px;
+      height: 140px;
+      border-radius: 10px;
+      display: block;
+    }
+
+    #aiLabels { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+
+    .pred {
+      position: relative;
+      overflow: hidden;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .pred .bar {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: rgba(78, 192, 202, 0.35);
+      transition: width 0.1s;
+    }
+
+    .pred.active .bar { background: rgba(255, 209, 102, 0.6); }
+    .pred span { position: relative; }
+
+    .ai-threshold {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: #c4c7e6;
+    }
+
+    .ai-threshold input { flex: 1; }
+
+    .ai-status { font-size: 0.85rem; color: #ffd166; min-height: 1.2em; }
+
+    .ai-panel details { font-size: 0.85rem; color: #c4c7e6; line-height: 1.7; }
+    .ai-panel summary { cursor: pointer; color: #f2f3fa; }
+    .ai-panel ol { padding-left: 20px; margin-top: 6px; }
+    .ai-panel code { background: rgba(255, 255, 255, 0.12); padding: 1px 5px; border-radius: 4px; }
 
     .help {
       max-width: 520px;
@@ -214,8 +328,47 @@
     </div>
   </div>
 
+  <section class="ai-panel">
+    <h3>🤖 AI 손동작 조작 <small>티처블 머신 이미지 모델</small></h3>
+    <button class="btn" id="aiBtn">📷 AI 켜기</button>
+    <div class="ai-model">
+      <label for="modelUrl">모델 주소</label>
+      <div class="ai-row">
+        <input id="modelUrl" type="url" placeholder="https://teachablemachine.withgoogle.com/models/xxxx/" />
+        <button class="btn btn-sub" id="modelUpdateBtn">🔄 업데이트</button>
+      </div>
+      <div class="model-info">
+        <span id="modelInfo"></span>
+        <button class="link-btn" id="modelResetBtn" hidden>기본 모델로 되돌리기</button>
+      </div>
+    </div>
+    <div class="ai-body" id="aiBody" hidden>
+      <div id="webcamBox"></div>
+      <div id="aiLabels"></div>
+    </div>
+    <label class="ai-threshold">
+      인식 기준
+      <input type="range" id="aiThreshold" min="50" max="95" step="5" value="80" />
+      <span id="aiThresholdText">80%</span>
+    </label>
+    <p class="ai-status" id="aiStatus"></p>
+    <details>
+      <summary>모델 만드는 방법</summary>
+      <ol>
+        <li><a href="https://teachablemachine.withgoogle.com/train/image" target="_blank" rel="noopener" style="color:#ffd166">티처블 머신 → 이미지 프로젝트</a>를 엽니다.</li>
+        <li>클래스 4개를 만들고 이름을 <code>up</code> <code>down</code> <code>left</code> <code>right</code>로 정합니다.
+          (<code>위</code> <code>아래</code> <code>왼쪽</code> <code>오른쪽</code>도 됩니다.)</li>
+        <li>각 클래스에 손동작 사진을 웹캠으로 찍습니다.</li>
+        <li>모델 학습 → 모델 내보내기 → <b>업로드(공유 가능한 링크)</b> 후 나온 주소를 위 칸에 붙여 넣고 <b>🔄 업데이트</b>를 누릅니다.
+          (주소를 넣지 않으면 기본 모델을 씁니다.)</li>
+      </ol>
+      손동작 한 번에 한 칸 이동합니다. 같은 방향으로 또 가려면 손을 잠깐 내렸다가 다시 하거나 다른 방향을 거쳐 오세요.<br />
+      선택: 손을 내린 모습으로 <code>기본</code> 클래스를 하나 더 만들면, 손동작을 유지하는 동안 계속 이동하고 <code>기본</code>에서 멈춥니다.
+    </details>
+  </section>
+
   <p class="help">
-    방향키 / WASD, 화면 스와이프, 또는 버튼으로 이동하세요.<br />
+    방향키 / WASD, 화면 스와이프, 버튼 또는 AI 손동작으로 이동하세요.<br />
     🔵 왼쪽 위에서 출발해 🚩 오른쪽 아래 출구까지 가면 클리어!
   </p>
 
@@ -385,6 +538,7 @@
       W: "up", S: "down", A: "left", D: "right",
     };
     window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT") return; // 모델 주소 입력 중에는 이동하지 않음
       if (e.key === "Enter" && finished) return newGame();
       const dir = KEY_MAP[e.key];
       if (!dir) return;
@@ -414,6 +568,260 @@
     document.getElementById("nextBtn").addEventListener("click", newGame);
     sizeSelect.addEventListener("change", newGame);
     window.addEventListener("resize", draw);
+
+    // =========================================================================
+    // AI 손동작 조작 (티처블 머신 이미지 모델)
+    // =========================================================================
+    const TF_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js";
+    const TM_URL = "https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js";
+    // 기본(내장) 모델. 업데이트 버튼으로 새 모델을 넣으면 그 주소가 브라우저에 저장되어 대신 쓰인다.
+    const DEFAULT_MODEL_URL = "https://teachablemachine.withgoogle.com/models/D3YaZ2_5g/";
+    const MODEL_URL_KEY = "maze.tmModelUrl";
+    const STABLE_FRAMES = 3;   // 같은 동작이 연속 몇 프레임 인식돼야 이동하는지
+    const REPEAT_MS = 600;     // 동작을 유지할 때 다음 칸으로 이동하는 간격
+
+    // 클래스 이름에 아래 단어가 들어 있으면 해당 방향으로 인식한다.
+    const DIR_KEYWORDS = {
+      up: ["up", "위", "↑"],
+      down: ["down", "아래", "↓"],
+      left: ["left", "왼", "←"],
+      right: ["right", "오른", "→"],
+    };
+    const DIR_ARROW = { up: "▲", down: "▼", left: "◀", right: "▶" };
+
+    const ai = { model: null, labels: [], classDirs: [], hasNeutral: false, webcam: null, rows: [], running: false, held: null, streak: 0, lastMove: 0 };
+    const aiBtn = document.getElementById("aiBtn");
+    const aiStatus = document.getElementById("aiStatus");
+    const modelUrlInput = document.getElementById("modelUrl");
+    const updateBtn = document.getElementById("modelUpdateBtn");
+    const resetBtn = document.getElementById("modelResetBtn");
+    const modelInfo = document.getElementById("modelInfo");
+    const thresholdInput = document.getElementById("aiThreshold");
+
+    function activeModelUrl() {
+      return localStorage.getItem(MODEL_URL_KEY) || DEFAULT_MODEL_URL;
+    }
+
+    function showModelInfo() {
+      const custom = localStorage.getItem(MODEL_URL_KEY);
+      modelInfo.textContent = custom ? "현재: 새로 업데이트한 모델 사용 중" : "현재: 기본(내장) 모델 사용 중";
+      resetBtn.hidden = !custom;
+    }
+
+    modelUrlInput.value = activeModelUrl();
+    showModelInfo();
+    thresholdInput.addEventListener("input", () => {
+      document.getElementById("aiThresholdText").textContent = `${thresholdInput.value}%`;
+    });
+
+    function classToDir(name) {
+      const n = name.trim().toLowerCase();
+      return Object.keys(DIR_KEYWORDS).find((dir) => DIR_KEYWORDS[dir].some((k) => n.includes(k))) || null;
+    }
+
+    function normalizeModelUrl(url) {
+      url = url.trim().replace(/(model|metadata)\.json$/, "");
+      return url.endsWith("/") ? url : url + "/";
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error("라이브러리를 불러오지 못했습니다: " + src));
+        document.head.append(s);
+      });
+    }
+
+    function flashDpad(dir) {
+      const btn = document.querySelector(`.dpad button[data-dir="${dir}"]`);
+      btn.classList.add("flash");
+      setTimeout(() => btn.classList.remove("flash"), 180);
+    }
+
+    function errorText(err) {
+      const msg = (err && err.message) || "";
+      if (err && err.name === "NotAllowedError") return "카메라 권한이 거부되었어요. 브라우저 주소창에서 카메라를 허용해 주세요.";
+      if (msg.startsWith("방향") || msg.startsWith("라이브러리")) return msg;
+      return "모델을 불러오지 못했어요. 주소가 맞는지, 티처블 머신에서 업로드했는지 확인하세요.";
+    }
+
+    // 모델을 불러와 방향 클래스가 있는지 확인한다. 실패하면 예외를 던지고, 기존 모델은 그대로 둔다.
+    async function loadModel(url) {
+      if (!window.tmImage) {
+        await loadScript(TF_URL);
+        await loadScript(TM_URL);
+      }
+      url = normalizeModelUrl(url);
+      const model = await tmImage.load(url + "model.json", url + "metadata.json");
+      const labels = model.getClassLabels();
+      const classDirs = labels.map(classToDir);
+      if (!classDirs.some(Boolean)) {
+        throw new Error(`방향으로 쓸 수 있는 클래스가 없습니다. 클래스 이름을 up/down/left/right로 지어 주세요. (현재: ${labels.join(", ")})`);
+      }
+      return { model, labels, classDirs };
+    }
+
+    function applyModel({ model, labels, classDirs }) {
+      ai.model = model;
+      ai.labels = labels;
+      ai.classDirs = classDirs;
+      ai.hasNeutral = classDirs.includes(null);
+      ai.held = null;
+      ai.streak = 0;
+      if (ai.running) buildRows();
+    }
+
+    function buildRows() {
+      const labelBox = document.getElementById("aiLabels");
+      ai.rows = ai.labels.map((label, i) => {
+        const row = document.createElement("div");
+        row.className = "pred";
+        const dir = ai.classDirs[i];
+        row.innerHTML = `<div class="bar"></div><span></span><span class="pct">0%</span>`;
+        row.children[1].textContent = `${dir ? DIR_ARROW[dir] : "·"} ${label}`;
+        return row;
+      });
+      labelBox.replaceChildren(...ai.rows);
+    }
+
+    function runningText() {
+      const missing = Object.keys(DIR_KEYWORDS).filter((d) => !ai.classDirs.includes(d));
+      if (missing.length) return `AI 작동 중 · 없는 방향: ${missing.map((d) => DIR_ARROW[d]).join(" ")}`;
+      return ai.hasNeutral
+        ? "AI 작동 중 · 손동작을 유지하면 계속 이동해요."
+        : "AI 작동 중 · 손동작 한 번에 한 칸씩 이동해요.";
+    }
+
+    async function startAI() {
+      aiBtn.disabled = true;
+      aiBtn.textContent = "불러오는 중...";
+      aiStatus.textContent = "모델과 카메라를 준비하고 있어요...";
+
+      try {
+        if (!ai.model) applyModel(await loadModel(activeModelUrl()));
+
+        ai.webcam = new tmImage.Webcam(200, 200, true); // 거울 모드
+        await ai.webcam.setup();
+        await ai.webcam.play();
+        document.getElementById("webcamBox").replaceChildren(ai.webcam.canvas);
+
+        ai.running = true;
+        buildRows();
+        aiStatus.textContent = runningText();
+        document.getElementById("aiBody").hidden = false;
+        aiBtn.disabled = false;
+        aiBtn.textContent = "⏹ AI 끄기";
+        requestAnimationFrame(aiLoop);
+      } catch (err) {
+        console.error(err);
+        stopAI();
+        aiStatus.textContent = errorText(err);
+      }
+    }
+
+    // 입력칸의 주소로 새 모델을 불러와 바꾼다. 성공하면 주소를 저장해 다음 방문에도 쓴다.
+    async function updateModel() {
+      const raw = modelUrlInput.value.trim();
+      if (!raw) {
+        aiStatus.textContent = "새 모델 주소를 입력하세요.";
+        modelUrlInput.focus();
+        return;
+      }
+      updateBtn.disabled = true;
+      updateBtn.textContent = "확인 중...";
+      aiStatus.textContent = "새 모델을 불러오고 있어요...";
+
+      try {
+        const url = normalizeModelUrl(raw);
+        applyModel(await loadModel(url));
+        if (url === normalizeModelUrl(DEFAULT_MODEL_URL)) localStorage.removeItem(MODEL_URL_KEY);
+        else localStorage.setItem(MODEL_URL_KEY, url);
+        modelUrlInput.value = url;
+        showModelInfo();
+        aiStatus.textContent = `✅ 모델을 갱신했어요 (클래스: ${ai.labels.join(", ")})` + (ai.running ? "" : " · AI 켜기를 눌러 시작하세요.");
+      } catch (err) {
+        console.error(err);
+        aiStatus.textContent = errorText(err) + " (기존 모델을 계속 사용합니다)";
+      } finally {
+        updateBtn.disabled = false;
+        updateBtn.textContent = "🔄 업데이트";
+      }
+    }
+
+    async function resetModel() {
+      localStorage.removeItem(MODEL_URL_KEY);
+      modelUrlInput.value = DEFAULT_MODEL_URL;
+      showModelInfo();
+      ai.model = null;
+      if (ai.running) {
+        stopAI();
+        await startAI();
+      } else {
+        aiStatus.textContent = "기본(내장) 모델로 되돌렸어요.";
+      }
+    }
+
+    function stopAI() {
+      ai.running = false;
+      if (ai.webcam) ai.webcam.stop();
+      ai.webcam = null;
+      ai.held = null;
+      ai.streak = 0;
+      document.getElementById("webcamBox").replaceChildren();
+      document.getElementById("aiLabels").replaceChildren();
+      document.getElementById("aiBody").hidden = true;
+      aiBtn.disabled = false;
+      aiBtn.textContent = "📷 AI 켜기";
+      aiStatus.textContent = "";
+    }
+
+    async function aiLoop() {
+      if (!ai.running) return;
+      ai.webcam.update();
+      const model = ai.model;
+      const prediction = await model.predict(ai.webcam.canvas);
+      if (!ai.running) return;
+      if (model !== ai.model) return requestAnimationFrame(aiLoop); // 예측 도중 모델이 바뀌면 이번 결과는 버림
+
+      const threshold = Number(thresholdInput.value) / 100;
+      let detected = null;
+
+      prediction.forEach((p, i) => {
+        const pct = Math.round(p.probability * 100);
+        const row = ai.rows[i];
+        const on = p.probability >= threshold;
+        row.querySelector(".bar").style.width = `${pct}%`;
+        row.querySelector(".pct").textContent = `${pct}%`;
+        row.classList.toggle("active", on);
+        if (on) detected = ai.classDirs[i]; // 방향이 아닌 클래스(기본)면 null
+      });
+
+      if (detected && detected === ai.held) {
+        ai.streak++;
+      } else {
+        ai.held = detected;
+        ai.streak = detected ? 1 : 0;
+        ai.lastMove = 0;
+      }
+
+      const now = performance.now();
+      // 기본(대기) 클래스가 없으면 항상 어느 방향이든 인식되므로, 동작당 한 칸만 이동한다.
+      const canRepeat = ai.hasNeutral || ai.lastMove === 0;
+      if (ai.held && ai.streak >= STABLE_FRAMES && canRepeat && now - ai.lastMove >= REPEAT_MS) {
+        ai.lastMove = now;
+        flashDpad(ai.held);
+        move(ai.held);
+      }
+
+      requestAnimationFrame(aiLoop);
+    }
+
+    aiBtn.addEventListener("click", () => (ai.running ? stopAI() : startAI()));
+    updateBtn.addEventListener("click", updateModel);
+    resetBtn.addEventListener("click", resetModel);
+    modelUrlInput.addEventListener("keydown", (e) => { if (e.key === "Enter") updateModel(); });
 
     newGame();
   </script>
