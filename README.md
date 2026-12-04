@@ -9,6 +9,7 @@
 | 게임 | 설명 | 플레이 |
 | --- | --- | --- |
 | Flappy Bird(ai) | AI 카메라로 몸을 움직여 새를 날리고 파이프 사이를 통과하는 게임 | [바로가기](https://jiyeon8381.github.io/web_game/FlappyBird-ai/index.html) |
+| 랜덤 미로 | 매번 새로 만들어지는 5×5~10×10 미로에서 출구를 찾아 탈출하는 게임 | [바로가기](https://jiyeon8381.github.io/web_game/Maze/index.html) |
 
 > AI 카메라를 쓰는 게임은 브라우저에서 카메라 권한을 허용해야 합니다.
 
@@ -17,7 +18,9 @@
 ```
 web_game/
 ├── index.html          # 게임 목록 화면
-└── FlappyBird-ai/      # 게임별 폴더
+├── FlappyBird-ai/      # 게임별 폴더
+│   └── index.html
+└── Maze/
     └── index.html
 ```
 
